@@ -1,0 +1,10 @@
+# Никогда не коммитим секреты
+.env
+*.key
+*.pem
+secrets*
+credentials*
+
+# Локальное
+.DS_Store
+Thumbs.db
