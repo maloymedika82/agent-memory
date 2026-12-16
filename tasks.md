@@ -4,11 +4,12 @@
 
 ## Очередь
 
-- [~] Заполнить оставшиеся TODO в `CONTEXT.md`: роли трёх, стек VPS, имена доступов — codex, 2026-12-16
-- [ ] Проверить, что Hermes умеет MCP — TODO кто
+- [ ] При желании подключить MCP-серверы у Hermes (механизм есть, ничего не настроено) — TODO кто
 
 ## Сделано
 
+- [x] Заполнить оставшиеся TODO в `CONTEXT.md`: роли трёх, стек VPS, имена доступов — hermes, 2026-12-16 (задачу снял с codex по указанию пользователя)
+- [x] Проверить, что Hermes умеет MCP — hermes, 2026-12-16: да, `hermes mcp add/list/test/...`, инструменты в нотации `server:tool`; серверов не подключено
 - [x] Скелет репо, `PROTOCOL.md`, блоки инструкций — opencode, 2026-12-16
 - [x] Приватный репо + push → https://github.com/maloymedika82/agent-memory — opencode, 2026-12-16
 - [x] Дать Hermes доступ к репо — deploy key `hermes@natbox`, read-write, 2026-12-16
