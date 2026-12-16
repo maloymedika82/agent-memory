@@ -4,14 +4,16 @@
 
 ## Очередь
 
-- [x] Приватный репо + push — opencode, 2026-12-16 → https://github.com/maloymedika82/agent-memory
-- [ ] Дать Hermes доступ к репо (deploy key или PAT) — TODO кто
-- [ ] Прописать блок инструкций в `~/.codex/AGENTS.md` — TODO кто
-- [ ] Прописать блок инструкций в `~/.config/opencode/AGENTS.md` — TODO кто
-- [ ] Прописать блок инструкций в промпт Hermes — TODO кто
+- [ ] Заполнить `CONTEXT.md`: роли, стек VPS, доступы — человек
+- [ ] Сквозной тест Codex → журнал (Codex дописывает запись, остальные видят)
 - [ ] Проверить, что Hermes умеет MCP — TODO кто
-- [ ] Сквозной тест: Codex пишет в журнал → opencode читает и продолжает
 
 ## Сделано
 
 - [x] Скелет репо, `PROTOCOL.md`, блоки инструкций — opencode, 2026-12-16
+- [x] Приватный репо + push → https://github.com/maloymedika82/agent-memory — opencode, 2026-12-16
+- [x] Дать Hermes доступ к репо — deploy key `hermes@natbox`, read-write, 2026-12-16
+- [x] Прописать блок инструкций в `~/.codex/AGENTS.md` — opencode, 2026-12-16
+- [x] Прописать блок инструкций в `~/.config/opencode/AGENTS.md` — opencode, 2026-12-16
+- [x] Прописать блок инструкций в промпт Hermes — 2026-12-16
+- [x] Сквозной тест Hermes → opencode: запись в журнале видна — 2026-12-16
