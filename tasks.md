@@ -4,6 +4,8 @@
 
 ## Очередь
 
+- [x] Приватный репо + push — opencode, 2026-12-16 → https://github.com/maloymedika82/agent-memory
+- [ ] Дать Hermes доступ к репо (deploy key или PAT) — TODO кто
 - [ ] Прописать блок инструкций в `~/.codex/AGENTS.md` — TODO кто
 - [ ] Прописать блок инструкций в `~/.config/opencode/AGENTS.md` — TODO кто
 - [ ] Прописать блок инструкций в промпт Hermes — TODO кто
