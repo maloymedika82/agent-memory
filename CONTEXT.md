@@ -13,21 +13,21 @@
 
 | Агент | Где живёт | Чем занимается |
 |---|---|---|
-| **Codex** | Windows, `C:\Users\admin`, конфиг `~/.codex/` | TODO: заполнить роль |
-| **opencode** | Windows, `C:\Users\admin`, конфиг `~/.config/opencode/`, оболочка UpComputer | TODO: заполнить роль |
-| **Hermes** | VPS | TODO: заполнить роль, адрес, как запускается |
+| **Codex** | Windows, `C:\Users\admin`, конфиг `~/.codex/` | Агент в Codex; выполняет задачи пользователя в текущем чате и ведёт общий журнал. |
+| **opencode** | Windows, `C:\Users\admin`, конфиг `~/.config/opencode/`, оболочка UpComputer | Агент в UpComputer; выполняет задачи пользователя и ведёт общий журнал. |
+| **Hermes** | VPS, репозиторий `~/agent-memory` | Агент на VPS; выполняет задачи пользователя, включая фоновые при их наличии, и ведёт общий журнал. Адрес VPS и способ запуска пока не подтверждены. |
 
 ## Стек
 
 - ОС на машине: Windows (PowerShell 5.1)
-- ОС на VPS: TODO
-- Git: `C:\Users\admin\agent-memory` на машине, TODO на VPS
+- ОС на VPS: пока не подтверждена
+- Git: `C:\Users\admin\agent-memory` на Windows, `~/agent-memory` на VPS; общий remote — приватный `https://github.com/maloymedika82/agent-memory`
 
 ## Доступы
 
 Только имена, не значения. Секреты — в переменных окружения / менеджере секретов.
 
-- TODO: какие сервисы, где лежат ключи (имя переменной, не значение)
+- GitHub: на Windows push по HTTPS через `gh`; имя переменной с токеном не подтверждено.`r`n- VPS: Hermes использует deploy key с меткой `hermes@natbox` для read-write доступа к этому репозиторию; путь ключа и имена переменных не подтверждены.`r`n- Другие сервисы и имена переменных пока не подтверждены.
 
 ## Соглашения
 
@@ -39,4 +39,4 @@
 ## Открытые вопросы
 
 - Поддерживает ли Hermes MCP — TODO
-- Куда пушим репо: TODO (GitHub private или bare на VPS)
+- Репозиторий публикуется в приватном GitHub: `https://github.com/maloymedika82/agent-memory`.
