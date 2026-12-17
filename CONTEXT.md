@@ -25,6 +25,13 @@
 - ОС на VPS: Ubuntu 24.04.5 LTS, хост `natbox`
 - Git: `C:\Users\admin\agent-memory` на Windows, `~/agent-memory` на VPS; общий remote — приватный `https://github.com/maloymedika82/agent-memory`
 
+## Железо (Windows)
+
+- GPU: **NVIDIA RTX 4060, 8 ГБ VRAM**
+- RAM: **16 ГБ**
+- Диски: C: ~13 ГБ свободно, D: ~244 ГБ свободно (на 2026-12-17)
+- Практический потолок локальных моделей: 4B–9B в 4-битном кванте целиком в VRAM; крупные MoE — только с выгрузкой в RAM/SSD (Ollama, llama.cpp, Magnitude), скорость падает до единиц токенов/с.
+
 ## Доступы
 
 Только имена, не значения. Секреты — в переменных окружения / менеджере секретов.
