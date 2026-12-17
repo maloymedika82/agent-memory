@@ -6,3 +6,4 @@
 | Файл | О чём |
 |---|---|
 | `vm-linux-testing.md` | Тест Linux-дистрибутивов в виртуалке на Windows: VMware, Hyper-V-ловушка, параметры VM, live-сессия, список дистрибутивов, чеклист, бонус про dual boot на одном SSD |
+| `vault-starter/` | Стартовый vault для Obsidian-совместимого редактора: `loom.md`, `axiom.md`, `local-models.md` со ссылками |
