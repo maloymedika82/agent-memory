@@ -7,3 +7,4 @@
 |---|---|
 | `vm-linux-testing.md` | Тест Linux-дистрибутивов в виртуалке на Windows: VMware, Hyper-V-ловушка, параметры VM, live-сессия, список дистрибутивов, чеклист, бонус про dual boot на одном SSD |
 | `vault-starter/` | Стартовый vault для Obsidian-совместимого редактора: `loom.md`, `axiom.md`, `local-models.md` со ссылками |
+| `vault-loom-bridge.md` | Связка Loom ⇄ opensidian: frontmatter `loom_id`, vaultd, поиск без модели (tantivy) и с rubert-tiny2, бюджет VRAM |
