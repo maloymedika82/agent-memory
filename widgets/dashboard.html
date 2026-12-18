@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — VRAM + Proxy</title>
+  <style>
+    :root {
+      --background: #0a0a0a;
+      --foreground: #ededed;
+      --card: #151515;
+      --card-foreground: #ededed;
+      --border: #2a2a2a;
+      --muted: #1a1a1a;
+      --muted-foreground: #a1a1aa;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --primary-surface: #1e3a5f;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --destructive: #ef4444;
+      --destructive-surface: #450a0a;
+      --radius: 8px;
+      --font-sans: 'Segoe UI', system-ui, sans-serif;
+      --font-mono: 'Consolas', 'Courier New', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-sans); background: var(--background); color: var(--foreground); min-height: 100vh; }
+    .header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--card); position: sticky; top: 0; z-index: 10; }
+    .header h1 { font-size: 18px; font-weight: 600; }
+    .header .hint { font-size: 12px; color: var(--muted-foreground); }
+    .container { display: flex; gap: 12px; padding: 12px; overflow-x: auto; height: calc(100vh - 52px); align-items: flex-start; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+    .widget { flex-shrink: 0; scroll-snap-align: start; position: relative; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; min-width: 280px; max-width: 480px; height: calc(100vh - 76px); }
+    .widget-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    .widget-title { font-weight: 600; font-size: 14px; }
+    .widget-close { background: none; border: none; color: var(--muted-foreground); cursor: pointer; padding: 4px; line-height: 1; font-size: 16px; }
+    .widget-close:hover { color: var(--destructive); }
+    .widget-content { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+    .resize-handle { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 10; background: transparent; }
+    .resize-handle:hover { background: var(--primary); opacity: 0.3; }
+    .add-widget { flex-shrink: 0; width: 60px; display: flex; align-items: center; justify-content: center; }
+    .add-btn { width: 40px; height: 40px; border-radius: 50%; border: 2px dashed var(--border); background: var(--card); color: var(--muted-foreground); cursor: pointer; font-size: 20px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+    .add-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-surface); }
+
+    /* Metric cards */
+    .metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .metric-card { background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; }
+    .metric-label { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.5px; }
+    .metric-value { font-size: 22px; font-weight: 600; font-family: var(--font-mono); line-height: 1; }
+    .metric-sub { font-size: 12px; color: var(--muted-foreground); }
+
+    /* Sparkline */
+    .sparkline-container { flex: 1; position: relative; min-height: 120px; display: flex; flex-direction: column; }
+    .sparkline-label { font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+    .sparkline-svg { flex: 1; width: 100%; }
+    .error-box { position: absolute; bottom: 8px; left: 8px; right: 8px; font-size: 11px; color: var(--destructive); background: var(--destructive-surface); padding: 6px 8px; border-radius: 4px; white-space: pre-wrap; }
+
+    /* Proxy rows */
+    .proxy-list { display: grid; gap: 8px; }
+    .proxy-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius); transition: border-color 0.2s; }
+    .proxy-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .proxy-dot.ok { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .proxy-dot.fail { background: var(--destructive); box-shadow: 0 0 8px var(--destructive); }
+    .proxy-dot.pending { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
+    .proxy-info { flex: 1; min-width: 0; }
+    .proxy-name { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 13px; }
+    .proxy-badge { font-size: 10px; padding: 1px 6px; background: var(--primary-surface); color: var(--primary-foreground); border-radius: 4px; text-transform: uppercase; }
+    .proxy-error { font-size: 11px; color: var(--destructive); margin-top: 2px; font-family: var(--font-mono); }
+    .proxy-latency { font-size: 12px; font-family: var(--font-mono); font-weight: 500; }
+    .proxy-latency.fast { color: var(--success); }
+    .proxy-latency.med { color: var(--warning); }
+    .proxy-latency.slow { color: var(--destructive); }
+    .proxy-time { font-size: 10px; color: var(--muted-foreground); font-family: var(--font-mono); white-space: nowrap; }
+
+    .proxy-header { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 4px; }
+    .proxy-status { display: flex; align-items: center; gap: 8px; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .status-dot.ok { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .status-dot.warn { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
+    .status-dot.err { background: var(--destructive); box-shadow: 0 0 8px var(--destructive); }
+    .proxy-toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+    .proxy-toggle input { width: 16px; height: 16px; accent-color: var(--primary); }
+
+    .footer { display: flex; justify-content: space-between; align-items: center; padding-top: 12px; border-top: 1px solid var(--border); margin-top: auto; font-size: 11px; color: var(--muted-foreground); }
+    .refresh-btn { padding: 4px 10px; border: 1px solid var(--border); background: var(--card); border-radius: 4px; cursor: pointer; color: var(--foreground); font-size: 11px; }
+    .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .refresh-btn:hover:not(:disabled) { border-color: var(--primary); }
+
+    .loading { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--muted-foreground); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Dashboard</h1>
+    <span class="hint">Drag to reorder · Drag right edge to resize · Click + to add</span>
+  </div>
+  <div class="container" id="container"></div>
+
+  <script>
+    // ============ STATE ============
+    const STORAGE_KEY = 'dashboard-widgets-v1';
+    const GPU_API = 'http://localhost:3030/api/gpu-metrics';
+    const PROXY_TARGETS = [
+      { name: 'Proxy (local)', url: 'http://127.0.0.1:7890', proxied: true },
+      { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/models', proxied: false },
+      { name: 'NVIDIA NIM', url: 'https://integrate.api.nvidia.com/v1/models', proxied: false },
+      { name: 'GitHub API', url: 'https://api.github.com/rate_limit', proxied: false },
+      { name: 'Google AI', url: 'https://generativelanguage.googleapis.com/v1beta/models', proxied: false },
+    ];
+
+    let widgets = [];
+    let dragState = null;
+    let gpuHistory = [];
+    let gpuInterval = null;
+    let proxyInterval = null;
+    let proxyEnabled = true;
+    let proxyChecks = PROXY_TARGETS.map(t => ({ ...t, status: 'pending', latency: null, error: null, lastCheck: 0 }));
+
+    // ============ STORAGE ============
+    function loadWidgets() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          widgets = JSON.parse(stored);
+          return;
+        }
+      } catch {}
+      widgets = [
+        { id: 'vram-' + Date.now(), type: 'vram', width: 340, order: 0 },
+        { id: 'proxy-' + Date.now(), type: 'proxy', width: 340, order: 1 },
+      ];
+    }
+
+    function saveWidgets() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(widgets));
+    }
+
+    // ============ RENDER ============
+    function render() {
+      const container = document.getElementById('container');
+      const sorted = [...widgets].sort((a, b) => a.order - b.order);
+      container.innerHTML = '';
+
+      sorted.forEach((w, idx) => {
+        const el = document.createElement('div');
+        el.className = 'widget';
+        el.style.width = w.width + 'px';
+        el.dataset.id = w.id;
+        el.draggable = true;
+
+        el.innerHTML = `
+          <div class="resize-handle" data-resize="${w.id}"></div>
+          <div class="widget-header">
+            <span class="widget-title">${w.type === 'vram' ? 'VRAM Monitor' : 'Proxy Status'}</span>
+            <button class="widget-close" data-close="${w.id}">✕</button>
+          </div>
+          <div class="widget-content" id="content-${w.id}"></div>
+        `;
+        container.appendChild(el);
+
+        // Render widget content
+        if (w.type === 'vram') renderVRAM(w.id);
+        else if (w.type === 'proxy') renderProxy(w.id);
+      });
+
+      // Add widget button
+      const addEl = document.createElement('div');
+      addEl.className = 'add-widget';
+      addEl.innerHTML = '<button class="add-btn" id="add-btn" title="Add widget">+</button>';
+      container.appendChild(addEl);
+
+      attachEvents();
+    }
+
+    function attachEvents() {
+      // Resize handles
+      document.querySelectorAll('.resize-handle').forEach(h => {
+        h.addEventListener('mousedown', e => startResize(e, h.dataset.resize));
+      });
+      // Close buttons
+      document.querySelectorAll('.widget-close').forEach(b => {
+        b.addEventListener('click', e => removeWidget(e.target.dataset.close));
+      });
+      // Drag to reorder
+      document.querySelectorAll('.widget').forEach(w => {
+        w.addEventListener('dragstart', e => e.dataTransfer.setData('widget-id', w.dataset.id));
+        w.addEventListener('dragover', e => { e.preventDefault(); handleReorder(e, w.dataset.id); });
+      });
+      // Add button
+      document.getElementById('add-btn')?.addEventListener('click', () => addWidget());
+    }
+
+    // ============ DRAG REORDER ============
+    function handleReorder(e, targetId) {
+      const draggedId = e.dataTransfer.getData('widget-id');
+      if (draggedId === targetId) return;
+      const fromIdx = widgets.findIndex(w => w.id === draggedId);
+      const toIdx = widgets.findIndex(w => w.id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return;
+      const [dragged] = widgets.splice(fromIdx, 1);
+      widgets.splice(toIdx, 0, dragged);
+      widgets.forEach((w, i) => w.order = i);
+      saveWidgets();
+      render();
+    }
+
+    // ============ RESIZE ============
+    function startResize(e, id) {
+      e.preventDefault();
+      const widget = widgets.find(w => w.id === id);
+      if (!widget) return;
+      dragState = { id, startX: e.clientX, startWidth: widget.width };
+      document.addEventListener('mousemove', doResize);
+      document.addEventListener('mouseup', stopResize);
+    }
+
+    function doResize(e) {
+      if (!dragState) return;
+      const widget = widgets.find(w => w.id === dragState.id);
+      if (!widget) return;
+      const newWidth = Math.max(280, dragState.startWidth + (e.clientX - dragState.startX));
+      widget.width = Math.min(480, newWidth);
+      document.querySelector(`.widget[data-id="${dragState.id}"]`).style.width = widget.width + 'px';
+    }
+
+    function stopResize() {
+      if (dragState) {
+        saveWidgets();
+        dragState = null;
+      }
+      document.removeEventListener('mousemove', doResize);
+      document.removeEventListener('mouseup', stopResize);
+    }
+
+    // ============ ADD/REMOVE ============
+    function addWidget() {
+      const types = ['vram', 'proxy'];
+      const nextType = types[widgets.length % types.length];
+      widgets.push({
+        id: nextType + '-' + Date.now(),
+        type: nextType,
+        width: 340,
+        order: widgets.length,
+      });
+      saveWidgets();
+      render();
+      // Start polling for new widget
+      if (nextType === 'vram') startGPUPolling();
+      else if (nextType === 'proxy') startProxyPolling();
+    }
+
+    function removeWidget(id) {
+      widgets = widgets.filter(w => w.id !== id);
+      widgets.forEach((w, i) => w.order = i);
+      saveWidgets();
+      render();
+    }
+
+    // ============ VRAM WIDGET ============
+    function renderVRAM(widgetId) {
+      const el = document.getElementById('content-' + widgetId);
+      if (!el) return;
+      const m = window.gpuMetrics;
+      const pct = m ? (m.used / m.total * 100).toFixed(1) : '—';
+      const temp = m ? m.temp + '°C' : '—';
+      const power = m ? m.power.toFixed(1) + 'W' : '—';
+      const util = m ? m.utilization + '%' : '—';
+
+      const points = gpuHistory.map((v, i) =>
+        `${(i / Math.max(gpuHistory.length - 1, 1)) * 100}%,${100 - v}%`
+      ).join(' ');
+
+      el.innerHTML = `
+        <div class="metrics-grid">
+          <div class="metric-card"><div class="metric-label">VRAM Used</div><div class="metric-value">${m ? m.used + ' / ' + m.total + ' MB' : '—'}</div><div class="metric-sub">${pct}%</div></div>
+          <div class="metric-card"><div class="metric-label">Temperature</div><div class="metric-value">${temp}</div></div>
+          <div class="metric-card"><div class="metric-label">Power Draw</div><div class="metric-value">${power}</div></div>
+          <div class="metric-card"><div class="metric-label">GPU Util</div><div class="metric-value">${util}</div></div>
+        </div>
+        <div class="sparkline-container">
+          <div class="sparkline-label">VRAM Usage History (2 min)</div>
+          <svg class="sparkline-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="vramGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--primary)" stop-opacity="0.3"/>
+                <stop offset="100%" stop-color="var(--primary)" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <polygon fill="url(#vramGrad)" points="${points || '0,100 100,100'} 100,100 0,100"/>
+            <polyline fill="none" stroke="var(--primary)" stroke-width="1.5" points="${points || '0,100 100,100'}" style="filter: drop-shadow(0 0 4px var(--primary))"/>
+          </svg>
+          ${window.gpuError ? `<div class="error-box">${window.gpuError}</div>` : ''}
+        </div>
+        <div class="footer">
+          <span>RTX 4060 8GB</span>
+          <span>Updated: ${m ? new Date(m.timestamp).toLocaleTimeString() : '—'}</span>
+        </div>
+      `;
+    }
+
+    async function fetchGPU() {
+      try {
+        const res = await fetch(GPU_API, { cache: 'no-cache' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        window.gpuMetrics = data;
+        window.gpuError = null;
+        gpuHistory.push(data.used / data.total * 100);
+        if (gpuHistory.length > 60) gpuHistory.shift();
+      } catch (e) {
+        window.gpuError = 'GPU server not running. Start gpu-metrics-server.ps1';
+        window.gpuMetrics = null;
+      }
+      // Re-render all VRAM widgets
+      document.querySelectorAll('[id^="content-vram-"]').forEach(el => {
+        const widgetId = el.id.replace('content-', '');
+        renderVRAM(widgetId);
+      });
+    }
+
+    function startGPUPolling() {
+      if (gpuInterval) return;
+      fetchGPU();
+      gpuInterval = setInterval(fetchGPU, 2000);
+    }
+
+    function stopGPUPolling() {
+      if (gpuInterval) { clearInterval(gpuInterval); gpuInterval = null; }
+    }
+
+    // ============ PROXY WIDGET ============
+    function renderProxy(widgetId) {
+      const el = document.getElementById('content-' + widgetId);
+      if (!el) return;
+
+      const allOk = proxyChecks.every(c => c.status === 'ok');
+      const anyFail = proxyChecks.some(c => c.status === 'fail');
+
+      el.innerHTML = `
+        <div class="proxy-header">
+          <div class="proxy-status">
+            <span class="status-dot ${allOk ? 'ok' : anyFail ? 'err' : 'warn'}"></span>
+            <span>${allOk ? 'All Connected' : anyFail ? 'Issues Detected' : 'Checking…'}</span>
+          </div>
+          <label class="proxy-toggle">
+            <input type="checkbox" id="proxy-toggle" ${proxyEnabled ? 'checked' : ''}>
+            Use Proxy (127.0.0.1:7890)
+          </label>
+        </div>
+        <div class="proxy-list">
+          ${proxyChecks.map(c => `
+            <div class="proxy-row">
+              <div class="proxy-dot ${c.status}"></div>
+              <div class="proxy-info">
+                <div class="proxy-name">
+                  ${c.name}
+                  ${c.proxied && proxyEnabled ? '<span class="proxy-badge">PROXIED</span>' : ''}
+                </div>
+                ${c.error ? `<div class="proxy-error">${c.error}</div>` : ''}
+              </div>
+              ${c.status === 'ok' && c.latency !== null ? `
+                <span class="proxy-latency ${c.latency < 200 ? 'fast' : c.latency < 500 ? 'med' : 'slow'}">${c.latency}ms</span>
+              ` : c.status === 'pending' ? '<span class="proxy-latency" style="color:var(--muted-foreground)">…</span>' : ''}
+              <div class="proxy-time">${new Date(c.lastCheck).toLocaleTimeString()}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="footer">
+          <span>Auto-refresh: 30s</span>
+          <button class="refresh-btn" id="refresh-proxy" ${proxyChecks.some(c => c.status === 'pending') ? 'disabled' : ''}>Refresh Now</button>
+        </div>
+      `;
+
+      document.getElementById('proxy-toggle')?.addEventListener('change', e => {
+        proxyEnabled = e.target.checked;
+        renderProxy(widgetId);
+      });
+      document.getElementById('refresh-proxy')?.addEventListener('click', runProxyChecks);
+    }
+
+    async function checkTarget(target) {
+      const start = performance.now();
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch(target.url, { method: 'HEAD', signal: controller.signal, cache: 'no-cache', mode: 'cors' });
+        clearTimeout(timeout);
+        const latency = Math.round(performance.now() - start);
+        return { status: res.ok ? 'ok' : 'fail', latency, error: res.ok ? null : 'HTTP ' + res.status };
+      } catch (e) {
+        return { status: 'fail', latency: null, error: e.name === 'AbortError' ? 'Timeout' : e.message };
+      }
+    }
+
+    async function runProxyChecks() {
+      proxyChecks = proxyChecks.map(c => ({ ...c, status: 'pending' }));
+      renderAllProxy();
+      const results = await Promise.all(proxyChecks.map(async c => {
+        const r = await checkTarget(c);
+        return { ...c, ...r, lastCheck: Date.now() };
+      }));
+      proxyChecks = results;
+      renderAllProxy();
+    }
+
+    function renderAllProxy() {
+      document.querySelectorAll('[id^="content-proxy-"]').forEach(el => {
+        const widgetId = el.id.replace('content-', '');
+        renderProxy(widgetId);
+      });
+    }
+
+    function startProxyPolling() {
+      if (proxyInterval) return;
+      runProxyChecks();
+      proxyInterval = setInterval(runProxyChecks, 30000);
+    }
+
+    function stopProxyPolling() {
+      if (proxyInterval) { clearInterval(proxyInterval); proxyInterval = null; }
+    }
+
+    // ============ INIT ============
+    loadWidgets();
+    render();
+
+    // Start polling for initially present widgets
+    if (widgets.some(w => w.type === 'vram')) startGPUPolling();
+    if (widgets.some(w => w.type === 'proxy')) startProxyPolling();
+
+    // Cleanup on unload
+    window.addEventListener('beforeunload', () => {
+      stopGPUPolling();
+      stopProxyPolling();
+    });
+  </script>
+</body>
+</html>
