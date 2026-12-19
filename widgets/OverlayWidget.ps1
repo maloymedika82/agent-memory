@@ -119,7 +119,7 @@ $gpuGrid.ColumnCount = 2
 $gpuGrid.RowCount = 4
 $gpuGrid.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 50)))
 $gpuGrid.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 50)))
-for ($i=0;$i<4;$i++) { $gpuGrid.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 25))) }
+for ($i=0;$i -lt 4;$i++) { $gpuGrid.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 25))) }
 
 function AddGpuRow($label, $name) {
   global $gpuGrid, $rowIdx
@@ -220,7 +220,7 @@ $miCompact.Click = { ToggleMode }
 $ctxMenu.Items.Add($miCompact)
 
 $miOpacity = New-Object System.Windows.Forms.ToolStripMenuItem('Opacity')
-$for ($i=5;$i<=10;$i++) {
+for ($i=5;$i -le 10;$i++) {
   $sub = New-Object System.Windows.Forms.ToolStripMenuItem("$($i*10)%")
   $sub.Tag = $i/10
   $sub.Click = { $form.Opacity = $_.Tag }
@@ -269,7 +269,7 @@ function UpdateGpuUI {
     elseif ($pct -gt 60) { $form.Controls['lblVram'].ForeColor = '#f59e0b' }
     else { $form.Controls['lblVram'].ForeColor = '#22c55e' }
   } else {
-    $form.Controls['lblVram'].Text = $script:gpuError ?? 'No data'
+    $form.Controls['lblVram'].Text = if ($script:gpuError) { $script:gpuError } else { 'No data' }
     $form.Controls['lblVram'].ForeColor = '#ef4444'
   }
 }

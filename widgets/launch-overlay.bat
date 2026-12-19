@@ -4,7 +4,7 @@ title Overlay Widget
 cd /d "%~dp0"
 
 echo Starting GPU Metrics Server...
-start "GPU Metrics Server" powershell -NoExit -ExecutionPolicy Bypass -File "gpu-metrics-server.ps1"
+start "GPU Metrics Server" python -u gpu-metrics-server.py
 
 echo Waiting for server...
 timeout /t 3 /nobreak >nul

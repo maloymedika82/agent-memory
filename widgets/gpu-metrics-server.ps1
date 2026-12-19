@@ -9,26 +9,33 @@
 
 param(
   [int]$Port = 3030,
-  [int]$IntervalMs = 1000
+  [int]$CacheMs = 1000
 )
 
-$listener = [System.Net.HttpListener]::new()
-$listener.Prefixes.Add("http://localhost:$Port/")
-try {
-  $listener.Start()
-} catch {
-  Write-Error "Failed to start listener on localhost:$Port. Try: netsh http add urlacl url=http://+:$Port/ user=Everyone"
+$nvidiaSmi = (Get-Command nvidia-smi -ErrorAction SilentlyContinue).Source
+if (-not $nvidiaSmi) {
+  Write-Error "nvidia-smi not found in PATH"
   exit 1
 }
-Write-Host "GPU Metrics Server listening on http://localhost:$Port/api/gpu-metrics" -ForegroundColor Green
+
+$listener = [System.Net.HttpListener]::new()
+$listener.Prefixes.Add("http://127.0.0.1:$Port/")
+try {
+  $listener.Start()
+  Write-Host "Listener started on http://127.0.0.1:$Port/" -ForegroundColor Green
+} catch {
+  Write-Error "Failed to start listener on 127.0.0.1:$Port. Try: netsh http add urlacl url=http://+:$Port/ user=Everyone"
+  exit 1
+}
+Write-Host "GPU Metrics Server listening on http://127.0.0.1:$Port/api/gpu-metrics" -ForegroundColor Green
 
 $script:lastMetrics = $null
-$script:lastUpdate = 0
+$script:lastFetch = 0
 
 function Get-GPUMetrics {
   try {
-    $output = nvidia-smi `
-      --query-gpu=memory.used,memory.total,temperature.gpu,power.draw,utilization.gpu,timestamp `
+    $output = & $nvidiaSmi `
+      --query-gpu=memory.used,memory.total,temperature.gpu,power.draw,utilization.gpu `
       --format=csv,noheader,nounits 2>&1
 
     if ($LASTEXITCODE -ne 0) { throw "nvidia-smi failed: $output" }
@@ -45,30 +52,38 @@ function Get-GPUMetrics {
       temp        = [int]$parts[2].Trim()
       power       = $power
       utilization = [int]$parts[4].Trim().Replace('%','')
-      timestamp   = [long](Get-Date -Date $parts[5].Trim() -Format 'yyyy-MM-dd HH:mm:ss').ToUniversalTime().Subtract([DateTime]::UnixEpoch).TotalMilliseconds
+      timestamp   = [long]([DateTimeOffset]::Now.ToUnixTimeMilliseconds())
     }
   } catch {
-    Write-Warning "GPU metrics error: $_"
+    Write-Warning "GPU metrics error: $($_.Exception.Message)"
     return $null
   }
 }
 
-# Background job for metrics polling
-$metricsJob = Start-Job -ScriptBlock {
-  param($intervalMs)
-  while ($true) {
-    $metrics = Get-GPUMetrics
-    if ($metrics) {
-      $global:lastMetrics = $metrics | ConvertTo-Json -Compress
-      $global:lastUpdate = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
-    }
-    Start-Sleep -Milliseconds $intervalMs
+function Get-CachedMetrics {
+  $now = [DateTimeOffset]::Now.ToUnixTimeMilliseconds()
+  if ($script:lastMetrics -and ($now - $script:lastFetch -lt $CacheMs)) {
+    return $script:lastMetrics
   }
-} -ArgumentList $IntervalMs
+  $metrics = Get-GPUMetrics
+  if ($metrics) {
+    $script:lastMetrics = $metrics | ConvertTo-Json -Compress
+    $script:lastFetch = $now
+  }
+  return $script:lastMetrics
+}
+
+# Initial fetch
+Write-Host "Fetching initial metrics..." -ForegroundColor Yellow
+Get-CachedMetrics | Out-Null
+Write-Host "Initial fetch done" -ForegroundColor Yellow
 
 try {
+  Write-Host "Entering request loop..." -ForegroundColor Yellow
   while ($listener.IsListening) {
+    Write-Host "Waiting for request..." -ForegroundColor Cyan
     $context = $listener.GetContext()
+    Write-Host "Request received: $($context.Request.Url)" -ForegroundColor Cyan
     $request = $context.Request
     $response = $context.Response
 
@@ -83,14 +98,15 @@ try {
     }
 
     if ($request.Url.AbsolutePath -eq '/api/gpu-metrics') {
-      if ($script:lastMetrics) {
-        $buffer = [System.Text.Encoding]::UTF8.GetBytes($script:lastMetrics)
+      $json = Get-CachedMetrics
+      if ($json) {
+        $buffer = [System.Text.Encoding]::UTF8.GetBytes($json)
         $response.ContentType = 'application/json'
         $response.ContentLength64 = $buffer.Length
         $response.OutputStream.Write($buffer, 0, $buffer.Length)
       } else {
         $response.StatusCode = 503
-        $buffer = [System.Text.Encoding]::UTF8.GetBytes('{"error":"GPU metrics not available yet"}')
+        $buffer = [System.Text.Encoding]::UTF8.GetBytes('{"error":"GPU metrics not available"}')
         $response.OutputStream.Write($buffer, 0, $buffer.Length)
       }
     } else {
@@ -100,6 +116,5 @@ try {
   }
 } finally {
   $listener.Stop()
-  $metricsJob | Stop-Job | Remove-Job
   Write-Host "Server stopped." -ForegroundColor Yellow
 }

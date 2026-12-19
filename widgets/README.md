@@ -14,7 +14,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 # Run server (keeps running in this terminal)
 .\gpu-metrics-server.ps1
 ```
-Server runs on `http://localhost:3030/api/gpu-metrics` with CORS enabled.
+Server runs on `http://127.0.0.1:3030/api/gpu-metrics` with CORS enabled.
 
 ### 2. Use widgets in your React app
 
@@ -76,7 +76,7 @@ import { WidgetDashboard } from './widgets';
 
 **VRAM shows "Run: nvidia-smi..."**
 - Start `gpu-metrics-server.ps1` in a terminal
-- Check `http://localhost:3030/api/gpu-metrics` returns JSON
+- Check `http://127.0.0.1:3030/api/gpu-metrics` returns JSON
 
 **Proxy checks fail with CORS**
 - The widget uses `fetch` with `mode: 'cors'` — some APIs block browser requests

@@ -9,7 +9,7 @@ param(
 )
 
 $widgetsDir = "$PSScriptRoot"
-$serverScript = Join-Path $widgetsDir 'gpu-metrics-server.ps1'
+$serverScript = Join-Path $widgetsDir 'gpu-metrics-server.py'
 $dashboardHtml = Join-Path $widgetsDir 'dashboard.html'
 
 # Check files exist
@@ -23,10 +23,7 @@ if (-not (Test-Path $dashboardHtml)) {
 }
 
 Write-Host "Starting GPU Metrics Server..." -ForegroundColor Cyan
-$serverJob = Start-Job -ScriptBlock {
-  param($scriptPath)
-  & $scriptPath
-} -ArgumentList $serverScript
+$serverProc = Start-Process python -ArgumentList "-u", $serverScript -PassThru -WindowStyle Hidden
 
 # Wait for server to start
 Start-Sleep -Seconds 2
@@ -35,7 +32,7 @@ Start-Sleep -Seconds 2
 $ready = $false
 for ($i = 0; $i -lt 10; $i++) {
   try {
-    $resp = Invoke-WebRequest -Uri 'http://localhost:3030/api/gpu-metrics' -TimeoutSec 2 -ErrorAction Stop
+    $resp = Invoke-WebRequest -Uri 'http://127.0.0.1:3030/api/gpu-metrics' -TimeoutSec 2 -ErrorAction Stop
     if ($resp.StatusCode -eq 200) { $ready = $true; break }
   } catch {}
   Start-Sleep -Milliseconds 500
@@ -53,7 +50,7 @@ if (-not $NoBrowser) {
 Write-Host @"
 ========================================
 Dashboard running!
-- GPU Server: http://localhost:3030/api/gpu-metrics
+- GPU Server: http://127.0.0.1:3030/api/gpu-metrics
 - Dashboard:  file://$dashboardHtml
 ========================================
 Press Ctrl+C to stop server and exit.
@@ -64,5 +61,7 @@ try {
   while ($true) { Start-Sleep -Seconds 10 }
 } finally {
   Write-Host "Stopping GPU server..." -ForegroundColor Yellow
-  $serverJob | Stop-Job | Remove-Job
+  if ($serverProc -and -not $serverProc.HasExited) {
+    Stop-Process -Id $serverProc.Id -Force
+  }
 }
