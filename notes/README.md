@@ -9,3 +9,4 @@
 | `vault-starter/` | Стартовый vault для Obsidian-совместимого редактора: `loom.md`, `axiom.md`, `local-models.md` со ссылками |
 | `vault-loom-bridge.md` | Связка Loom ⇄ opensidian: frontmatter `loom_id`, vaultd, поиск без модели (tantivy) и с rubert-tiny2, бюджет VRAM |
 | `blobs-reference.md` | Выбранный пользователем пример внешнего вида для будущих блобов в Up.computer |
+| `upcomputer-design-references.md` | Идеи для шапки и гирлянды Up.computer; отложенный выбор кнопки и логотипа |
