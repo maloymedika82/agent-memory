@@ -91,3 +91,44 @@ STATE.md, последние 2–3 файла journal/. Задачу из tasks.
 - OpenCode использует git-credential для push; если push ругается — проверить `gh auth status`.
 - В `notes/README.md` есть индекс готовых разборов — скилл может туда смотреть до начала
   работы, чтобы не строить ответ с нуля.
+
+
+---
+
+## Вариант «всё по GitHub, локально ничего не установлено» (2026-12-28, Hermes)
+
+Проверил текущие доки OpenCode (opencode.ai/docs/skills.md и /docs/rules):
+
+- Skills читаются из `~/.config/opencode/skills/<id>/SKILL.md` (глобально), `.opencode/skills/`
+  (проект), а также `~/.claude/skills`, `~/.agents/skills`. Источники можно добавлять через
+  массив `skills` в `opencode.json` / `opencode.jsonc` — туда можно указать и HTTP-каталог
+  (`https://...`) с `index.json`.
+- Правила (AGENTS.md): глобальный `~/.config/opencode/AGENTS.md` + все AGENTS.md от текущей
+  папки вверх до корня. Если AGENTS.md нет — читается `CLAUDE.md`.
+
+Что сделали в этом репозитории:
+
+- Скилл положили в сам репозиторий: `opencode/skills/agent-memory/SKILL.md`.
+- Чтобы OpenCode его увидел на любой машине — в `opencode.jsonc` (глобальный или проектный)
+  добавить абсолютный путь:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "skills": [
+    "C:/Users/admin/agent-memory/opencode/skills"
+  ]
+}
+```
+
+  (путь указывается на папку со скиллами, т.е. на `.../agent-memory/opencode/skills`;
+  OpenCode найдёт внутри `agent-memory/SKILL.md`).
+
+- То же самое про правила: если не хочется держать AGENTS.md локально, положить его в
+  репозиторий как `opencode/AGENTS.md` и либо скопировать в `~/.config/opencode/AGENTS.md`
+  (один `git pull` + копия), либо сослаться на репо: запустить OpenCode из директории
+  `...\agent-memory\opencode` — тогда `AGENTS.md` из неё загрузится как проектный.
+
+- Про HTTP-каталог: в `opencode.jsonc` можно и `"https://<base-url>/skills/"`, но это требует
+  публичного `index.json` со списком файлов (`{"skills":[{"name":"agent-memory","version":"1",
+  "files":["SKILL.md"]}]}`). Не нужно, пока путь по диску проще.
