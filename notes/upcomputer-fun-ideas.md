@@ -63,3 +63,48 @@
 
 Приоритет по моему мнению: (1) аудио-слайс, (5) коммит-календарь, (6) Zen+обои.
 Остальное — по настроению.
+
+8. **Worktree-дерево (иерархия, а не плоский список)** — ворктри как дерево по происхождению
+   (main → ветка задачи → ворктри-потомки), collapsible, «+ ворктри от узла», удалить поддеревом,
+   статус/diff на узле, клик → открыть тред. Механика уже есть (`worktreePath`, `worktreeCleanup.ts`,
+   `worktreeLayoutApproval.ts`, `GitManager.worktree add`, `worktreesDirectory`); нужна только
+   родительская связь (сохранять `baseBranch` при создании) и UI-компонент в сайдбаре.
+   Оценка: 2–4 вечера, без новых зависимостей.
+
+## Чего стоит взять из чужих харнессов (2026-12-27, разбор omp / bb / orca)
+
+- **omp (oh-my-pi, can1357/oh-my-pi, omp.sh)**: `ast_edit`/`ast_grep` вместо строковых правок;
+  **hash-anchored edits** (патч отклоняется, если файл изменился — по хешу содержимого);
+  LSP на каждое изменение (type-check, rename с импортами); настоящий дебаггер (lldb/dlv/debugpy);
+  параллельные субагенты в отдельных worktree со schema-валидацией результата; встроенные
+  bash 5.3/ripgrep/glob/find нативно на Windows; инструменты памяти (retain/recall/reflect/
+  memory_edit/checkpoint/rewind); `security_scan` off by default. 60+ провайдеров, 31 инструмент,
+  14 lsp ops, 28 dap ops, ~80k строк Rust.
+- **bb (get-bb/bb, MIT)**: desktop/web/CLI/**HTTP API** равноправны; живой тред можно вести и
+  **передавать другому агенту** (hand off); `bb-harness` как плагин-провайдер; практика
+  **`GAPS.md`** («что ещё не сделано») — дешёвая и полезная для наших доков; аккуратные
+  `NODE_USE_SYSTEM_CA`/`--use-env-proxy`; nightly-канал с отдельной identity/автообновлением.
+- **orca (stablyai/orca, orca.dev)**: каждый таск — свой git worktree, параллельные агенты
+  (веер: одна задача → 2–3 агента → сравнение диффов); **построчное ревью диффа с инлайн-аннотациями
+  и одним batched-промптом назад агенту**; запуск локально/SSH/Remote/Cloud VM; **Bots** с памятью,
+  расписанием и коннекторами Slack/GitHub/Linear; один клик запуска множества CLI-агентов,
+  usage-трекинг, переключение аккаунтов; глобальный переключатель Yolo/Manual.
+- Приоритет «взять к себе»: (1) hash-anchored/AST-правки [omp], (2) line-level review + batch-промпт
+  [orca], (3) `GAPS.md` [bb], (4) веер параллельных агентов в worktree [orca], (5) боты с расписанием
+  как user-facing фича, (6) единая таблица разрешений Yolo/Manual, (7) деплой на Remote/Cloud.
+  НЕ брать: их LSP/дебаггер-стек целиком, Rust-ядро, «self-building IDE» как концепт.
+
+## Учёба и данные (вне фич)
+
+- **Реверс-инжиниринг с нуля (обучение)**: лучший бесплатный — Z0FCourse_ReverseEngineering
+  (0xZ0F, x64 Windows, с нуля до среднего); рядом Ch0pin/Reverse-Engineering-Tutorial (энциклоп.),
+  revers.engineering (глубоко), debugoff.com/Reverse-Engineering, codechick.io (рус., 37 уроков).
+  Рус.: Kaspersky.Academy RE-101, cybertime, cyber-ed (беспл. вводный). Практика: crackmes.one,
+  picoCTF. Инструменты: Ghidra (беспл.), x64dbg, IDA Free. План: 3 дня asm x86-64 → Z0F →
+  DebugOff → 10 crackme.
+- **Обучение модели реверсу (честно)**: на RTX 4060 8 ГБ полноценно нельзя; реально —
+  промпт+RAG/инструменты (Ghidra/objdump/retdec) или **QLoRA на 1.5–3B** по своим парам
+  «asm→описание/имя/тип» (2–5 тыс. примеров). Готовые данные/работы: LLM4Decompile (github
+  albertan017/LLM4Decompile), Decompile-Bench (2 млн пар), REx86 (arXiv 2510.20975),
+  S3RL4/binary-reasoning-v1, rexion-ai/rosetta (LoRA rank 32), ASMA-Tune (arXiv 2503.11617),
+  Nova/lt-asset (DeepSeek-Coder checkpoint). RL/дистилляция — не для нашего железа.
