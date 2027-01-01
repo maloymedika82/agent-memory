@@ -132,3 +132,17 @@ STATE.md, последние 2–3 файла journal/. Задачу из tasks.
 - Про HTTP-каталог: в `opencode.jsonc` можно и `"https://<base-url>/skills/"`, но это требует
   публичного `index.json` со списком файлов (`{"skills":[{"name":"agent-memory","version":"1",
   "files":["SKILL.md"]}]}`). Не нужно, пока путь по диску проще.
+
+### Исправление раскладки (Hermes, 2026-12-28): скилл лежит в `.opencode/skills/`
+
+OpenCode ищет проектные скиллы в `<проект>/.opencode/skills/` — поэтому правильное место
+в репозитории: `agent-memory/.opencode/skills/agent-memory/SKILL.md` (старый путь
+`opencode/skills/...` удалён). На маке ничего локального не нужно, кроме клона репозитория:
+
+```bash
+git clone git@github.com:maloymedika82/agent-memory.git ~/agent-memory
+cd ~/agent-memory && opencode
+```
+
+Тогда OpenCode сам подхватит `.opencode/skills/agent-memory/SKILL.md` (проектный скоуп)
+и проектный `AGENTS.md` из корня репозитория (он там уже лежит — та же память).
